@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image → PDF Converter</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: Georgia, serif;
+  background: #f7f5f5;
+  min-height: 100vh;
+  padding: 2rem 1rem;
+}
+.container { max-width: 700px; margin: 0 auto; }
+.header { text-align: center; margin-bottom: 2rem; }
+.header h1 { font-size: 2rem; font-weight: 400; color: #483c41; letter-spacing: 0.06em; }
+.header p { font-size: 0.88rem; color: rgba(72,60,65,0.55); margin-top: 0.4rem; letter-spacing: 0.08em; }
+.bar { height: 3px; background: linear-gradient(90deg,#483c41,rgba(72,60,65,0.4),#483c41); border-radius: 2px; margin: 0.8rem auto; width: 90px; }
+.card {
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid rgba(72,60,65,0.1);
+  padding: 1.8rem;
+  margin-bottom: 1.2rem;
+  box-shadow: 0 2px 12px rgba(72,60,65,0.08);
+}
+.drop-zone {
+  border: 2px dashed rgba(72,60,65,0.3);
+  border-radius: 16px;
+  padding: 2.4rem 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(72,60,65,0.05);
+}
+.drop-zone.drag-over { border-color: #483c41; background: rgba(72,60,65,0.1); }
+.drop-icon {
+  width: 52px; height: 52px; margin: 0 auto 1rem;
+  background: #483c41;
+  border-radius: 14px; display: flex; align-items: center; justify-content: center;
+}
+.drop-text { font-size: 1rem; color: #483c41; margin-bottom: 0.3rem; }
+.drop-sub { font-size: 0.78rem; color: rgba(72,60,65,0.5); }
+.browse-btn {
+  margin-top: 1rem; display: inline-block; padding: 0.48rem 1.4rem;
+  background: #483c41;
+  color: white; border-radius: 30px; font-size: 0.85rem;
+  cursor: pointer; border: none; transition: opacity 0.2s;
+}
+.browse-btn:hover { opacity: 0.8; }
+#fileInput { display: none; }
+.srow {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.65rem 0; border-bottom: 1px solid rgba(72,60,65,0.1);
+}
+.srow:last-child { border-bottom: none; }
+.slabel { font-size: 0.85rem; color: #483c41; font-weight: 500; }
+.ssub { font-size: 0.74rem; color: rgba(72,60,65,0.5); margin-top: 2px; }
+select {
+  border: 1px solid rgba(72,60,65,0.25); border-radius: 8px;
+  padding: 0.28rem 0.55rem; font-size: 0.82rem;
+  background: rgba(72,60,65,0.06); color: #483c41; cursor: pointer;
+}
+input[type=range] { accent-color: #483c41; cursor: pointer; }
+input[type=text] {
+  width: 150px; border-radius: 8px;
+  border: 1px solid rgba(72,60,65,0.25);
+  padding: 0.28rem 0.55rem; font-size: 0.82rem;
+  background: rgba(72,60,65,0.06); color: #483c41;
+}
+.qwrap { display: flex; align-items: center; gap: 10px; }
+.qval { font-size: 0.83rem; color: #483c41; font-weight: 600; min-width: 38px; text-align: right; }
+.ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.9rem; }
+.stitle { font-size: 0.77rem; letter-spacing: 0.12em; color: rgba(72,60,65,0.45); text-transform: uppercase; }
+.badge {
+  display: inline-block;
+  background: #483c41;
+  color: white; font-size: 0.74rem; padding: 2px 10px; border-radius: 20px; margin-left: 8px;
+}
+.sort-btn {
+  font-size: 0.74rem; padding: 0.26rem 0.85rem; border-radius: 20px;
+  border: 1px solid rgba(72,60,65,0.3);
+  background: rgba(72,60,65,0.07); color: #483c41;
+  cursor: pointer; transition: background 0.18s;
+}
+.sort-btn:hover { background: rgba(72,60,65,0.14); }
+.notice {
+  font-size: 0.75rem; color: #483c41;
+  background: rgba(72,60,65,0.08);
+  border-radius: 8px; padding: 0.4rem 0.8rem; margin-bottom: 0.8rem;
+  border: 1px solid rgba(72,60,65,0.18); display: none;
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px,1fr)); gap: 10px; }
+.pitem {
+  position: relative; border-radius: 10px; overflow: hidden;
+  border: 1.5px solid rgba(72,60,65,0.2);
+  aspect-ratio: 3/4; background: rgba(72,60,65,0.06);
+  cursor: grab; transition: transform 0.15s, box-shadow 0.15s; user-select: none;
+}
+.pitem:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(72,60,65,0.2); }
+.pitem.dragging { opacity: 0.38; transform: scale(0.95); }
+.pitem.dtarget { border-color: #483c41; box-shadow: 0 0 0 3px rgba(72,60,65,0.2); }
+.pitem img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pnum {
+  position: absolute; top: 4px; left: 5px;
+  background: rgba(72,60,65,0.72); color: white;
+  font-size: 0.66rem; padding: 1px 6px; border-radius: 10px; pointer-events: none;
+}
+.pname {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: rgba(72,60,65,0.62); color: rgba(255,255,255,0.92);
+  font-size: 0.59rem; padding: 3px 5px 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none; font-family: monospace;
+}
+.rbtn {
+  position: absolute; top: 4px; right: 4px;
+  width: 20px; height: 20px;
+  background: rgba(72,60,65,0.75); color: white;
+  border: none; border-radius: 50%; font-size: 0.68rem;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s;
+}
+.rbtn:hover { background: rgba(72,60,65,1); }
+.tips { display: flex; gap: 10px; margin-top: 0.8rem; }
+.tip {
+  flex: 1; background: rgba(72,60,65,0.05); border-radius: 10px;
+  padding: 0.65rem; font-size: 0.74rem; color: rgba(72,60,65,0.6); text-align: center;
+  border: 1px solid rgba(72,60,65,0.1);
+}
+.tip strong { color: #483c41; display: block; margin-bottom: 3px; font-size: 0.76rem; }
+.cvt-btn {
+  width: 100%; padding: 0.95rem;
+  background: #483c41;
+  color: white; border: none; border-radius: 14px;
+  font-size: 1rem; letter-spacing: 0.06em;
+  cursor: pointer; transition: opacity 0.2s, transform 0.15s;
+  font-family: Georgia, serif;
+}
+.cvt-btn:hover:not(:disabled) { opacity: 0.82; transform: translateY(-1px); }
+.cvt-btn:disabled { opacity: 0.35; cursor: default; transform: none; }
+.prog { margin-top: 1rem; display: none; }
+.pbg { height: 6px; background: rgba(72,60,65,0.12); border-radius: 3px; overflow: hidden; }
+.pfill {
+  height: 100%;
+  background: #483c41;
+  border-radius: 3px; width: 0%; transition: width 0.3s;
+}
+.ptxt { font-size: 0.8rem; color: rgba(72,60,65,0.6); margin-top: 0.5rem; text-align: center; }
+.footer { text-align: center; font-size: 0.72rem; color: rgba(72,60,65,0.3); margin-top: 1.5rem; padding-bottom: 1rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div style="font-size:2rem;margin-bottom:0.3rem">🗂️</div>
+    <h1>Image → PDF</h1>
+    <div class="bar"></div>
+    <p>PNG & JPG to PDF &nbsp;·&nbsp; เรียงชื่ออัตโนมัติ &nbsp;·&nbsp; บีบอัดไฟล์</p>
+  </div>
+
+  <div class="card">
+    <div class="drop-zone" id="dz">
+      <div class="drop-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" width="26" height="26">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <div class="drop-text">ลากวางรูปภาพที่นี่</div>
+      <div class="drop-sub">รองรับ PNG, JPG — เรียงชื่อไฟล์อัตโนมัติ (น้อย → มาก)</div>
+      <button class="browse-btn" id="browseBtn">เลือกไฟล์</button>
+      <input type="file" id="fileInput" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg">
+    </div>
+  </div>
+
+  <div class="card" id="prevCard" style="display:none">
+    <div class="ph">
+      <div class="stitle">รูปภาพที่เลือก <span class="badge" id="badge">0</span></div>
+      <button class="sort-btn" id="sortBtn">🔤 เรียงชื่อใหม่</button>
+    </div>
+    <div class="notice" id="notice"></div>
+    <div class="grid" id="grid"></div>
+    <div class="tips">
+      <div class="tip"><strong>ลากเพื่อเรียง</strong>จัดลำดับหน้าเองได้</div>
+      <div class="tip"><strong>กดกากบาท</strong>เพื่อลบรูปออก</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="stitle" style="margin-bottom:1rem">ตั้งค่า PDF</div>
+    <div class="srow">
+      <div><div class="slabel">ขนาดหน้า</div><div class="ssub">กำหนดขนาดกระดาษใน PDF</div></div>
+      <select id="ps">
+        <option value="a4">A4 (210×297mm)</option>
+        <option value="letter">Letter (8.5×11")</option>
+        <option value="fit" selected>พอดีรูป</option>
+      </select>
+    </div>
+    <div class="srow">
+      <div><div class="slabel">การจัดวาง</div><div class="ssub">แนวรูปบนหน้ากระดาษ</div></div>
+      <select id="ori">
+        <option value="portrait">แนวตั้ง</option>
+        <option value="landscape">แนวนอน</option>
+        <option value="auto">อัตโนมัติตามรูป</option>
+      </select>
+    </div>
+    <div class="srow">
+      <div><div class="slabel">คุณภาพ / การบีบอัด</div><div class="ssub">ลดค่าเพื่อไฟล์ขนาดเล็กลง</div></div>
+      <div class="qwrap">
+        <input type="range" id="qs" min="20" max="95" value="72" style="width:110px">
+        <span class="qval" id="qv">72%</span>
+      </div>
+    </div>
+    <div class="srow">
+      <div><div class="slabel">ขนาดสูงสุดต่อรูป</div><div class="ssub">ลดความละเอียดอัตโนมัติ</div></div>
+      <select id="mr">
+        <option value="2400">สูง (2400px)</option>
+        <option value="1600" selected>กลาง (1600px)</option>
+        <option value="1200">ต่ำ (1200px)</option>
+        <option value="800">เล็กมาก (800px)</option>
+      </select>
+    </div>
+    <div class="srow">
+      <div><div class="slabel">ชื่อไฟล์ PDF</div></div>
+      <input type="text" id="fn" value="document">
+    </div>
+  </div>
+
+  <button class="cvt-btn" id="cvtBtn" disabled>แปลงเป็น PDF &amp; ดาวน์โหลด</button>
+
+  <div class="prog" id="prog">
+    <div class="pbg"><div class="pfill" id="pf"></div></div>
+    <div class="ptxt" id="pt">กำลังประมวลผล...</div>
+  </div>
+
+  <div class="footer">Image → PDF Converter · ทำงานในเบราว์เซอร์ ไม่มีการอัปโหลดไฟล์</div>
+</div>
+
+<script>
+var images = [];
+var dragSrc = null;
+
+document.getElementById('qs').oninput = function(){ document.getElementById('qv').textContent = this.value+'%'; };
+document.getElementById('browseBtn').onclick = function(){ document.getElementById('fileInput').click(); };
+document.getElementById('fileInput').onchange = function(){ handleFiles(this.files); };
+document.getElementById('sortBtn').onclick = function(){ images.sort(naturalSort); showNotice('เรียงชื่อไฟล์ใหม่แล้ว'); renderPreviews(); };
+document.getElementById('cvtBtn').onclick = convertToPDF;
+
+var dz = document.getElementById('dz');
+dz.addEventListener('dragover', function(e){ e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', function(){ dz.classList.remove('drag-over'); });
+dz.addEventListener('drop', function(e){ e.preventDefault(); dz.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+
+function naturalSort(a, b) {
+  var re = /(\d+)|(\D+)/g;
+  var ap = a.name.match(re) || [];
+  var bp = b.name.match(re) || [];
+  for (var i = 0; i < Math.max(ap.length, bp.length); i++) {
+    if (i >= ap.length) return -1;
+    if (i >= bp.length) return 1;
+    var an = parseInt(ap[i]), bn = parseInt(bp[i]);
+    if (!isNaN(an) && !isNaN(bn)) { if (an !== bn) return an - bn; }
+    else { var c = ap[i].localeCompare(bp[i], 'th'); if (c !== 0) return c; }
+  }
+  return 0;
+}
+
+function handleFiles(files) {
+  var arr = Array.from(files).filter(function(f){
+    return /\.(png|jpe?g)$/i.test(f.name) || f.type.startsWith('image/');
+  });
+  if (!arr.length) return;
+  var loaded = 0;
+  arr.forEach(function(f){
+    var reader = new FileReader();
+    reader.onload = function(e){
+      images.push({ src: e.target.result, name: f.name });
+      loaded++;
+      if (loaded === arr.length) {
+        images.sort(naturalSort);
+        showNotice('เรียงชื่อไฟล์อัตโนมัติแล้ว (' + images.length + ' รูป)');
+        renderPreviews();
+      }
+    };
+    reader.readAsDataURL(f);
+  });
+}
+
+function showNotice(msg) {
+  var el = document.getElementById('notice');
+  el.textContent = '✓ ' + msg;
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(function(){ el.style.display = 'none'; }, 3500);
+}
+
+function renderPreviews() {
+  var grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  document.getElementById('badge').textContent = images.length;
+  document.getElementById('prevCard').style.display = images.length ? 'block' : 'none';
+  document.getElementById('cvtBtn').disabled = images.length === 0;
+  images.forEach(function(img, i){
+    var item = document.createElement('div');
+    item.className = 'pitem';
+    item.draggable = true;
+    item.innerHTML =
+      '<img src="'+img.src+'" alt="">' +
+      '<div class="pnum">'+(i+1)+'</div>' +
+      '<div class="pname">'+img.name+'</div>' +
+      '<button class="rbtn" data-i="'+i+'">✕</button>';
+    item.querySelector('.rbtn').onclick = function(e){
+      e.stopPropagation();
+      removeImg(parseInt(this.getAttribute('data-i')));
+    };
+    item.addEventListener('dragstart', function(){ dragSrc = i; item.classList.add('dragging'); });
+    item.addEventListener('dragend', function(){
+      item.classList.remove('dragging');
+      document.querySelectorAll('.pitem').forEach(function(el){ el.classList.remove('dtarget'); });
+    });
+    item.addEventListener('dragover', function(e){ e.preventDefault(); item.classList.add('dtarget'); });
+    item.addEventListener('dragleave', function(){ item.classList.remove('dtarget'); });
+    item.addEventListener('drop', function(e){
+      e.preventDefault();
+      if (dragSrc !== null && dragSrc !== i) {
+        var m = images.splice(dragSrc, 1)[0];
+        images.splice(i, 0, m);
+        renderPreviews();
+      }
+    });
+    grid.appendChild(item);
+  });
+}
+
+function removeImg(i) { images.splice(i,1); renderPreviews(); }
+
+function compressImage(src, maxPx, quality) {
+  return new Promise(function(resolve){
+    var img = new Image();
+    img.onload = function(){
+      var w = img.width, h = img.height;
+      if (w > maxPx || h > maxPx) {
+        var r = Math.min(maxPx/w, maxPx/h);
+        w = Math.round(w*r); h = Math.round(h*r);
+      }
+      var canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve({ dataUrl: canvas.toDataURL('image/jpeg', quality/100), w: w, h: h });
+    };
+    img.src = src;
+  });
+}
+
+async function convertToPDF() {
+  if (!images.length) return;
+  var jsPDF = window.jspdf.jsPDF;
+  var quality = parseInt(document.getElementById('qs').value);
+  var maxPx = parseInt(document.getElementById('mr').value);
+  var pageSize = document.getElementById('ps').value;
+  var orientPref = document.getElementById('ori').value;
+  var filename = (document.getElementById('fn').value.trim() || 'document') + '.pdf';
+
+  document.getElementById('cvtBtn').disabled = true;
+  var progEl = document.getElementById('prog');
+  progEl.style.display = 'block';
+  var pf = document.getElementById('pf');
+  var pt = document.getElementById('pt');
+  var pdf = null;
+
+  for (var i = 0; i < images.length; i++) {
+    pt.textContent = 'กำลังประมวลผลรูปที่ ' + (i+1) + ' / ' + images.length + '...';
+    pf.style.width = Math.round((i/images.length)*100) + '%';
+
+    var res = await compressImage(images[i].src, maxPx, quality);
+    var w = res.w, h = res.h, dataUrl = res.dataUrl;
+    var imgAspect = w / h;
+    var orient = orientPref === 'auto' ? (imgAspect >= 1 ? 'landscape' : 'portrait') : orientPref;
+    var pdfW, pdfH;
+
+    if (pageSize === 'a4') { pdfW=210; pdfH=297; }
+    else if (pageSize === 'letter') { pdfW=215.9; pdfH=279.4; }
+    else {
+      // พอดีรูป: แปลง px → mm (1px = 0.2646mm ที่ 96dpi) แล้วปัดให้ตรง
+      pdfW = parseFloat((w * 0.264583).toFixed(4));
+      pdfH = parseFloat((h * 0.264583).toFixed(4));
+      orient = 'portrait';
+    }
+
+    if (orient === 'landscape' && pageSize !== 'fit') { var tmp=pdfW; pdfW=pdfH; pdfH=tmp; }
+
+    if (!pdf) {
+      pdf = new jsPDF({ orientation: orient, unit: 'mm', format: pageSize==='fit'?[pdfW,pdfH]:pageSize });
+    } else {
+      pdf.addPage(pageSize==='fit'?[pdfW,pdfH]:pageSize, orient);
+    }
+
+    var pageW = pdf.internal.pageSize.getWidth();
+    var pageH2 = pdf.internal.pageSize.getHeight();
+
+    if (pageSize === 'fit') {
+      // วางรูปเต็มหน้าเลย ไม่มี margin
+      pdf.addImage(dataUrl, 'JPEG', 0, 0, pageW, pageH2, '', 'FAST');
+    } else {
+      var margin = 8;
+      var availW = pageW-margin*2, availH = pageH2-margin*2;
+      var drawW = availW, drawH = availW/imgAspect;
+      if (drawH > availH) { drawH=availH; drawW=availH*imgAspect; }
+      pdf.addImage(dataUrl, 'JPEG', margin+(availW-drawW)/2, margin+(availH-drawH)/2, drawW, drawH, '', 'FAST');
+    }
+    await new Promise(function(r){ setTimeout(r, 10); });
+  }
+
+  pf.style.width = '100%';
+  pt.textContent = 'กำลังสร้างไฟล์ PDF...';
+  await new Promise(function(r){ setTimeout(r, 150); });
+
+  pdf.save(filename);
+
+  pt.textContent = '✓ ดาวน์โหลดสำเร็จ! (' + images.length + ' หน้า)';
+  document.getElementById('cvtBtn').disabled = false;
+  setTimeout(function(){ progEl.style.display='none'; pf.style.width='0%'; }, 4000);
+}
+</script>
+</body>
+</html>
